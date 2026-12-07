@@ -30,32 +30,7 @@ type Item = {
   uri?: string; // プレビュー用の URL (サンプルは公開URL、取り込み分は blob URL)
 };
 
-const SAMPLE_PHOTO = (seed: string) =>
-  `https://picsum.photos/seed/${seed}/800/600`;
-const SAMPLE_VIDEO =
-  'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
-const SAMPLE_PDF =
-  'https://www.w3.org/WAI/ER/tests/xhtml/testsuite/resources/pdf/dummy.pdf';
-
-const INITIAL_ITEMS: Item[] = [
-  { id: 'f-photo', name: '写真', kind: 'folder', parentId: null, size: 0, modified: '2026-12-01' },
-  { id: 'f-doc', name: '書類', kind: 'folder', parentId: null, size: 0, modified: '2026-12-03' },
-  { id: 'f-video', name: '動画', kind: 'folder', parentId: null, size: 0, modified: '2026-11-28' },
-  { id: 'f-work', name: '仕事', kind: 'folder', parentId: null, size: 0, modified: '2026-12-05' },
-  { id: 'f-travel', name: '旅行', kind: 'folder', parentId: 'f-photo', size: 0, modified: '2026-11-20' },
-  { id: 'f-family', name: '家族', kind: 'folder', parentId: 'f-photo', size: 0, modified: '2026-11-15' },
-  { id: 'f-contract', name: '契約書', kind: 'folder', parentId: 'f-doc', size: 0, modified: '2026-10-02' },
-  { id: 'p1', name: '京都の紅葉.jpg', kind: 'image', parentId: 'f-travel', size: 2457600, modified: '2026-11-20', uri: SAMPLE_PHOTO('kyoto') },
-  { id: 'p2', name: '海辺の夕日.jpg', kind: 'image', parentId: 'f-travel', size: 3120000, modified: '2026-11-21', uri: SAMPLE_PHOTO('sunset') },
-  { id: 'p3', name: '子どもの運動会.jpg', kind: 'image', parentId: 'f-family', size: 1980000, modified: '2026-11-15', uri: SAMPLE_PHOTO('family') },
-  { id: 'p4', name: '桜の公園.jpg', kind: 'image', parentId: 'f-photo', size: 2760000, modified: '2026-04-02', uri: SAMPLE_PHOTO('sakura') },
-  { id: 'd1', name: '賃貸契約書.pdf', kind: 'pdf', parentId: 'f-contract', size: 184320, modified: '2026-10-02', uri: SAMPLE_PDF },
-  { id: 'd2', name: '見積書_2026.pdf', kind: 'pdf', parentId: 'f-doc', size: 96256, modified: '2026-12-03', uri: SAMPLE_PDF },
-  { id: 'd3', name: '企画書.docx', kind: 'doc', parentId: 'f-work', size: 48200, modified: '2026-12-05' },
-  { id: 'd4', name: '予算表.xlsx', kind: 'sheet', parentId: 'f-work', size: 35100, modified: '2026-12-04' },
-  { id: 'v1', name: '花のタイムラプス.mp4', kind: 'video', parentId: 'f-video', size: 5242880, modified: '2026-11-28', uri: SAMPLE_VIDEO },
-  { id: 'v2', name: '旅行の思い出.mp4', kind: 'video', parentId: 'f-video', size: 18300000, modified: '2026-11-22', uri: SAMPLE_VIDEO },
-];
+const INITIAL_ITEMS: Item[] = [];
 
 const KIND_ICON: Record<FileKind, string> = {
   folder: '📁',
@@ -99,6 +74,9 @@ export default function App() {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortAsc, setSortAsc] = useState(true);
   const [preview, setPreview] = useState<Item | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [renameError, setRenameError] = useState('');
   const [newFolderCount, setNewFolderCount] = useState(1);
   const fileInputRef = useRef<any>(null);
 
@@ -174,6 +152,44 @@ export default function App() {
         modified: new Date().toISOString().slice(0, 10),
       },
     ]);
+  };
+
+  const startRename = (item: Item) => {
+    setRenamingId(item.id);
+    setRenameText(item.name);
+    setRenameError('');
+  };
+
+  const cancelRename = () => {
+    setRenamingId(null);
+    setRenameText('');
+    setRenameError('');
+  };
+
+  const commitRename = () => {
+    if (!renamingId) return;
+    const name = renameText.trim();
+    if (!name) {
+      setRenameError('名前を入力してください。');
+      return;
+    }
+    const target = items.find((i) => i.id === renamingId);
+    if (!target) {
+      cancelRename();
+      return;
+    }
+    const duplicate = items.some(
+      (i) => i.id !== renamingId && i.parentId === target.parentId && i.name === name,
+    );
+    if (duplicate) {
+      setRenameError('同じフォルダに同じ名前のものがすでにあります。');
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    setItems((prev) =>
+      prev.map((i) => (i.id === renamingId ? { ...i, name, modified: today } : i)),
+    );
+    cancelRename();
   };
 
   const renderTree = (parentId: string | null, depth: number) => {
@@ -350,38 +366,98 @@ export default function App() {
                 <Text style={[styles.colSize, styles.listHeaderText]}>サイズ</Text>
                 <Text style={[styles.colDate, styles.listHeaderText]}>更新日</Text>
               </View>
-              {visibleItems.map((item) => (
-                <Pressable key={item.id} onPress={() => openItem(item)} style={styles.listRow}>
-                  <Text style={styles.colName} numberOfLines={1}>
-                    {KIND_ICON[item.kind]} {item.name}
-                  </Text>
-                  <Text style={styles.colSize}>{formatSize(item.size)}</Text>
-                  <Text style={styles.colDate}>{item.modified}</Text>
-                </Pressable>
-              ))}
+              {visibleItems.map((item) =>
+                renamingId === item.id ? (
+                  <View key={item.id} style={styles.renameRow}>
+                    <View style={styles.renameInputRow}>
+                      <TextInput
+                        style={styles.renameInput}
+                        value={renameText}
+                        onChangeText={(v) => {
+                          setRenameText(v);
+                          setRenameError('');
+                        }}
+                        onSubmitEditing={commitRename}
+                        autoFocus
+                        selectTextOnFocus
+                      />
+                      <Pressable onPress={commitRename} style={styles.saveButton}>
+                        <Text style={styles.saveButtonText}>保存</Text>
+                      </Pressable>
+                      <Pressable onPress={cancelRename} style={styles.cancelButton}>
+                        <Text style={styles.cancelButtonText}>キャンセル</Text>
+                      </Pressable>
+                    </View>
+                    {renameError ? <Text style={styles.renameError}>{renameError}</Text> : null}
+                  </View>
+                ) : (
+                  <View key={item.id} style={styles.listRow}>
+                    <Pressable onPress={() => openItem(item)} style={styles.listRowMain}>
+                      <Text style={styles.colName} numberOfLines={1}>
+                        {KIND_ICON[item.kind]} {item.name}
+                      </Text>
+                      <Text style={styles.colSize}>{formatSize(item.size)}</Text>
+                      <Text style={styles.colDate}>{item.modified}</Text>
+                    </Pressable>
+                    <Pressable onPress={() => startRename(item)} style={styles.renameButton}>
+                      <Text style={styles.renameButtonText}>✏️ 名前変更</Text>
+                    </Pressable>
+                  </View>
+                ),
+              )}
             </View>
           ) : (
             <View style={styles.grid}>
-              {visibleItems.map((item) => (
-                <Pressable key={item.id} onPress={() => openItem(item)} style={styles.gridCard}>
-                  {item.kind === 'image' && item.uri ? (
-                    <Image source={{ uri: item.uri }} style={styles.gridThumb} resizeMode="cover" />
-                  ) : (
-                    <Text style={styles.gridIcon}>{KIND_ICON[item.kind]}</Text>
-                  )}
-                  <Text style={styles.gridName} numberOfLines={2}>
-                    {item.name}
-                  </Text>
-                  <Text style={styles.gridMeta}>
-                    {formatSize(item.size)} ・ {item.modified}
-                  </Text>
-                </Pressable>
-              ))}
+              {visibleItems.map((item) =>
+                renamingId === item.id ? (
+                  <View key={item.id} style={styles.gridCard}>
+                    <TextInput
+                      style={styles.renameInput}
+                      value={renameText}
+                      onChangeText={(v) => {
+                        setRenameText(v);
+                        setRenameError('');
+                      }}
+                      onSubmitEditing={commitRename}
+                      autoFocus
+                      selectTextOnFocus
+                    />
+                    {renameError ? <Text style={styles.renameError}>{renameError}</Text> : null}
+                    <View style={styles.renameInputRow}>
+                      <Pressable onPress={commitRename} style={styles.saveButton}>
+                        <Text style={styles.saveButtonText}>保存</Text>
+                      </Pressable>
+                      <Pressable onPress={cancelRename} style={styles.cancelButton}>
+                        <Text style={styles.cancelButtonText}>キャンセル</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <View key={item.id} style={styles.gridCard}>
+                    <Pressable onPress={() => openItem(item)}>
+                      {item.kind === 'image' && item.uri ? (
+                        <Image source={{ uri: item.uri }} style={styles.gridThumb} resizeMode="cover" />
+                      ) : (
+                        <Text style={styles.gridIcon}>{KIND_ICON[item.kind]}</Text>
+                      )}
+                      <Text style={styles.gridName} numberOfLines={2}>
+                        {item.name}
+                      </Text>
+                      <Text style={styles.gridMeta}>
+                        {formatSize(item.size)} ・ {item.modified}
+                      </Text>
+                    </Pressable>
+                    <Pressable onPress={() => startRename(item)} style={styles.gridRenameButton}>
+                      <Text style={styles.renameButtonText}>✏️ 名前変更</Text>
+                    </Pressable>
+                  </View>
+                ),
+              )}
             </View>
           )}
           <Text style={styles.footerNote}>
-            Filora 試作版 — 表示中のファイルはデモ用のサンプルです。「ファイルを追加」で iPad / iPhone
-            のファイルを取り込んで、写真・PDF・動画のプレビューを試せます。Google Drive 連携は次のフェーズで追加予定です。
+            Filora 試作版 — はじめは空です。「フォルダ作成」や「ファイルを追加」から、自分のファイルを入れて使えます。
+            ファイルやフォルダの名前は「✏️ 名前変更」から変えられます。Google Drive 連携は次のフェーズで追加予定です。
           </Text>
         </ScrollView>
       </View>
@@ -499,6 +575,39 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#efe9e4',
   },
+  listRowMain: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  renameButton: {
+    marginLeft: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#efe7f5',
+    borderRadius: 14,
+  },
+  renameButtonText: { fontSize: 12, color: '#5b4a68' },
+  gridRenameButton: {
+    marginTop: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+    backgroundColor: '#efe7f5',
+    borderRadius: 14,
+  },
+  renameRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#efe9e4' },
+  renameInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  renameInput: {
+    flex: 1,
+    height: 36,
+    paddingHorizontal: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#5b4a68',
+    borderRadius: 8,
+    fontSize: 14,
+  },
+  renameError: { marginTop: 6, fontSize: 12, color: '#b3261e' },
+  saveButton: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#5b4a68', borderRadius: 8 },
+  saveButtonText: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
+  cancelButton: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#f0ecea', borderRadius: 8 },
+  cancelButtonText: { fontSize: 13, color: '#5b4a68' },
   colName: { flex: 1, fontSize: 14, color: '#333333', paddingRight: 8 },
   colSize: { width: 90, fontSize: 13, color: '#666666', textAlign: 'right' },
   colDate: { width: 110, fontSize: 13, color: '#666666', textAlign: 'right' },

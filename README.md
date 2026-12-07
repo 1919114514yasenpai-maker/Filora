@@ -17,7 +17,7 @@ iPad / iPhone の Safari で開いてすぐ使える形を目指しています�
   - 動画：ブラウザー標準の video プレーヤーで再生
   - Word / Excel：公開 URL のものだけ Microsoft のオンライン表示で開く。ローカルファイルはプレビュー不可のためダウンロードを案内する（オンライン表示には公開 URL が必要なため）
   - Google Workspace（.gdoc など）：ローカルファイルとしては存在しないクラウド形式のため、プレビュー不可の旨を表示
-- **サンプルファイル付き**：何も取り込まなくても、写真・PDF・動画・Office ファイルのサンプルで UI を試せる
+- **名前変更**：ファイルやフォルダの「✏️ 名前変更」から名前を変えられる（同じフォルダ内の重複・空欄は不可）
 
 ## 技術スタック
 
@@ -37,22 +37,18 @@ npm run typecheck  # tsc --noEmit
 npm run export:web # Web 向け静的エクスポート
 ```
 
-## ⚠️ Web 版を動かす前に必要な承認（未対応）
+## Web 版（GitHub Pages）
 
-Web 向けのビルド（`npm run web` / `npm run export:web`）には `react-dom` と
-`react-native-web` が必要ですが、**まだインストールされていません**。
-インストールコマンドの承認が時間切れで未回答のため、再実行していません。
+https://1919114514yasenpai-maker.github.io/Filora/ で公開中。`app.json` の
+`experiments.baseUrl` を `/Filora` にして静的エクスポートし、gh-pages ブランチに
+配信している（`dist/` の中身 + ルートの空の `.nojekyll`）。Jekyll が `_expo`
+フォルダを除外しないよう `.nojekyll` が必須。
 
-```bash
-npx expo install react-dom react-native-web
-```
-
-上記の承認が得られ次第インストールして、Web エクスポートを再確認してください。
-現状の確認結果：
+確認結果：
 
 - `npx tsc --noEmit`：✅ 通過
-- `npx expo export --platform android`：✅ 成功（594 モジュール、1.5 MB の Hermes バンドルを `dist/` に出力）
-- `npx expo export --platform web`：❌ 失敗 — `react-dom@19.3.0` / `react-native-web@^0.21.4` が未インストールのため
+- `npx expo export --platform web`：✅ 成功（`react-dom` / `react-native-web` 済み）
+- Pages：index.html 200、JS バンドル 200、`.nojekyll` 200 を確認
 
 ## 既知の制限（Phase 1）
 
